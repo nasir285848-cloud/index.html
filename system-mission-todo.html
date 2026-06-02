@@ -1,0 +1,889 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>System — Daily Missions</title>
+<link href="https://fonts.googleapis.com/css2?family=Dancing+Script:wght@700&family=Share+Tech+Mono&family=Rajdhani:wght@300;400;600;700&display=swap" rel="stylesheet">
+<style>
+  /* ── CSS VARIABLES ─────────────────────────────────────── */
+  :root {
+    --bg:        #080c10;
+    --surface:   #0d1117;
+    --panel:     #111820;
+    --border:    #1e2d3d;
+    --accent:    #00e5ff;
+    --accent2:   #7c4dff;
+    --danger:    #ff3d71;
+    --success:   #00e676;
+    --text:      #cdd6e0;
+    --dim:       #4a6070;
+    --glow:      0 0 20px rgba(0,229,255,0.3);
+  }
+
+  * { margin:0; padding:0; box-sizing:border-box; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Rajdhani', sans-serif;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* ── SCAN-LINE OVERLAY ──────────────────────────────────── */
+  body::before {
+    content:'';
+    position:fixed; inset:0;
+    background: repeating-linear-gradient(
+      0deg,
+      transparent,
+      transparent 2px,
+      rgba(0,0,0,0.08) 2px,
+      rgba(0,0,0,0.08) 4px
+    );
+    pointer-events:none;
+    z-index:9999;
+  }
+
+  /* ── SCREENS ────────────────────────────────────────────── */
+  .screen {
+    position: fixed; inset: 0;
+    display: flex; align-items: center; justify-content: center;
+    flex-direction: column;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.6s ease;
+  }
+  .screen.active {
+    opacity: 1;
+    pointer-events: all;
+  }
+
+  /* ═══════════════════════════════════════════════════════
+     SCREEN 1 — BOOT INTRO
+  ════════════════════════════════════════════════════════ */
+  #screen-boot {
+    background: var(--bg);
+    gap: 16px;
+  }
+
+  .boot-system-text {
+    font-family: 'Dancing Script', cursive;
+    font-size: clamp(64px, 18vw, 120px);
+    color: var(--accent);
+    text-shadow: 0 0 40px rgba(0,229,255,0.8), 0 0 80px rgba(0,229,255,0.4);
+    animation: flickerIn 0.8s ease forwards;
+    letter-spacing: 4px;
+  }
+
+  .boot-subtitle {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 13px;
+    color: var(--dim);
+    letter-spacing: 6px;
+    text-transform: uppercase;
+    animation: fadeUp 1s 0.4s ease both;
+  }
+
+  .boot-bar-wrap {
+    width: 200px;
+    height: 2px;
+    background: var(--border);
+    margin-top: 32px;
+    overflow: hidden;
+    animation: fadeUp 0.5s 0.8s ease both;
+  }
+  .boot-bar {
+    height: 100%;
+    background: var(--accent);
+    box-shadow: 0 0 10px var(--accent);
+    animation: loadBar 2s 0.8s ease forwards;
+  }
+
+  @keyframes loadBar { from{width:0} to{width:100%} }
+  @keyframes flickerIn {
+    0%   {opacity:0; transform:scale(1.1)}
+    30%  {opacity:0.7}
+    50%  {opacity:0.3}
+    70%  {opacity:0.9}
+    100% {opacity:1; transform:scale(1)}
+  }
+  @keyframes fadeUp {
+    from{opacity:0; transform:translateY(12px)}
+    to  {opacity:1; transform:translateY(0)}
+  }
+
+  /* ═══════════════════════════════════════════════════════
+     SCREEN 2 — MISSION SETUP
+  ════════════════════════════════════════════════════════ */
+  #screen-setup {
+    background: var(--bg);
+    padding: 24px;
+    gap: 0;
+    align-items: stretch;
+    justify-content: flex-start;
+    overflow-y: auto;
+  }
+
+  .setup-header {
+    text-align: center;
+    padding: 40px 0 32px;
+    border-bottom: 1px solid var(--border);
+    margin-bottom: 32px;
+  }
+  .setup-header .label {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 11px;
+    color: var(--accent);
+    letter-spacing: 8px;
+    text-transform: uppercase;
+    margin-bottom: 8px;
+  }
+  .setup-header h1 {
+    font-size: clamp(22px, 6vw, 32px);
+    font-weight: 700;
+    color: #fff;
+    letter-spacing: 2px;
+  }
+  .setup-header .date-tag {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 12px;
+    color: var(--dim);
+    margin-top: 8px;
+  }
+
+  .setup-section {
+    margin-bottom: 28px;
+  }
+  .setup-section label {
+    display: block;
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 11px;
+    color: var(--accent);
+    letter-spacing: 5px;
+    text-transform: uppercase;
+    margin-bottom: 12px;
+  }
+
+  /* Task input rows */
+  .task-inputs { display: flex; flex-direction: column; gap: 10px; }
+  .task-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 10px 14px;
+    transition: border-color 0.2s;
+  }
+  .task-row:focus-within { border-color: var(--accent); box-shadow: var(--glow); }
+  .task-num {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 12px;
+    color: var(--accent2);
+    min-width: 22px;
+  }
+  .task-row input {
+    flex: 1;
+    background: transparent;
+    border: none;
+    outline: none;
+    color: var(--text);
+    font-family: 'Rajdhani', sans-serif;
+    font-size: 16px;
+    font-weight: 600;
+  }
+  .task-row input::placeholder { color: var(--dim); font-weight: 400; }
+  .remove-btn {
+    background: none; border: none; cursor: pointer;
+    color: var(--dim); font-size: 18px;
+    transition: color 0.2s;
+    line-height: 1;
+    padding: 2px 4px;
+  }
+  .remove-btn:hover { color: var(--danger); }
+
+  .add-task-btn {
+    display: flex; align-items: center; gap: 8px;
+    background: transparent;
+    border: 1px dashed var(--border);
+    border-radius: 6px;
+    padding: 10px 14px;
+    color: var(--dim);
+    font-family: 'Rajdhani', sans-serif;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    letter-spacing: 1px;
+    transition: all 0.2s;
+    margin-top: 8px;
+    width: 100%;
+  }
+  .add-task-btn:hover { border-color: var(--accent); color: var(--accent); }
+
+  /* Reward input */
+  .reward-input-wrap {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 12px 14px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    transition: border-color 0.2s;
+  }
+  .reward-input-wrap:focus-within {
+    border-color: var(--accent2);
+    box-shadow: 0 0 20px rgba(124,77,255,0.3);
+  }
+  .reward-icon { font-size: 20px; }
+  .reward-input-wrap input {
+    flex: 1;
+    background: transparent;
+    border: none;
+    outline: none;
+    color: var(--text);
+    font-family: 'Rajdhani', sans-serif;
+    font-size: 16px;
+    font-weight: 600;
+  }
+  .reward-input-wrap input::placeholder { color: var(--dim); font-weight: 400; }
+
+  /* Submit button */
+  .launch-btn {
+    width: 100%;
+    padding: 16px;
+    background: linear-gradient(135deg, var(--accent2), var(--accent));
+    border: none;
+    border-radius: 8px;
+    color: #fff;
+    font-family: 'Rajdhani', sans-serif;
+    font-size: 18px;
+    font-weight: 700;
+    letter-spacing: 4px;
+    text-transform: uppercase;
+    cursor: pointer;
+    margin-top: 8px;
+    box-shadow: 0 4px 30px rgba(124,77,255,0.4);
+    transition: transform 0.15s, box-shadow 0.15s;
+  }
+  .launch-btn:hover { transform: translateY(-2px); box-shadow: 0 8px 40px rgba(124,77,255,0.6); }
+  .launch-btn:active { transform: translateY(0); }
+
+  /* ═══════════════════════════════════════════════════════
+     SCREEN 3 — MISSION BOARD
+  ════════════════════════════════════════════════════════ */
+  #screen-missions {
+    background: var(--bg);
+    padding: 24px;
+    gap: 0;
+    align-items: stretch;
+    justify-content: flex-start;
+    overflow-y: auto;
+  }
+
+  .missions-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    padding: 32px 0 24px;
+    border-bottom: 1px solid var(--border);
+    margin-bottom: 24px;
+  }
+  .missions-header .left .label {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 10px;
+    color: var(--accent);
+    letter-spacing: 6px;
+    text-transform: uppercase;
+  }
+  .missions-header .left h2 {
+    font-size: clamp(20px, 5vw, 26px);
+    font-weight: 700;
+    color: #fff;
+    margin-top: 4px;
+  }
+  .missions-header .right .date-display {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 11px;
+    color: var(--dim);
+    text-align: right;
+  }
+
+  /* Progress bar */
+  .progress-wrap {
+    margin-bottom: 24px;
+  }
+  .progress-meta {
+    display: flex;
+    justify-content: space-between;
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 11px;
+    color: var(--dim);
+    margin-bottom: 8px;
+  }
+  .progress-meta .count { color: var(--accent); }
+  .progress-track {
+    height: 3px;
+    background: var(--border);
+    border-radius: 2px;
+    overflow: hidden;
+  }
+  .progress-fill {
+    height: 100%;
+    background: linear-gradient(90deg, var(--accent2), var(--accent));
+    box-shadow: 0 0 10px var(--accent);
+    border-radius: 2px;
+    transition: width 0.6s cubic-bezier(0.4, 0, 0.2, 1);
+  }
+
+  /* Task cards */
+  .task-list { display: flex; flex-direction: column; gap: 12px; margin-bottom: 24px; }
+
+  .task-card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 16px 18px;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    cursor: pointer;
+    transition: all 0.3s ease;
+    position: relative;
+    overflow: hidden;
+  }
+  .task-card::before {
+    content:'';
+    position:absolute; left:0; top:0; bottom:0;
+    width: 3px;
+    background: var(--accent2);
+    border-radius: 3px 0 0 3px;
+    transition: background 0.3s;
+  }
+  .task-card:hover { border-color: var(--accent2); transform: translateX(3px); }
+  .task-card.done {
+    opacity: 0.55;
+    border-color: var(--success);
+  }
+  .task-card.done::before { background: var(--success); }
+  .task-card.done .task-card-text {
+    text-decoration: line-through;
+    color: var(--dim);
+  }
+
+  .task-checkbox {
+    width: 22px; height: 22px;
+    border: 2px solid var(--dim);
+    border-radius: 50%;
+    flex-shrink: 0;
+    display: flex; align-items: center; justify-content: center;
+    transition: all 0.3s;
+    font-size: 12px;
+  }
+  .task-card.done .task-checkbox {
+    background: var(--success);
+    border-color: var(--success);
+    box-shadow: 0 0 12px rgba(0,230,118,0.5);
+  }
+
+  .task-card-text {
+    font-size: 16px;
+    font-weight: 600;
+    flex: 1;
+    transition: all 0.3s;
+    letter-spacing: 0.5px;
+  }
+  .task-card-num {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 10px;
+    color: var(--dim);
+  }
+
+  /* Reward preview at bottom */
+  .reward-preview {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 14px 18px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 16px;
+  }
+  .reward-preview .rp-label {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 10px;
+    color: var(--dim);
+    letter-spacing: 4px;
+    margin-bottom: 2px;
+  }
+  .reward-preview .rp-value {
+    font-size: 16px;
+    font-weight: 700;
+    color: var(--text);
+  }
+
+  /* Reset button */
+  .reset-btn {
+    background: transparent;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 12px;
+    color: var(--dim);
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 11px;
+    letter-spacing: 3px;
+    text-transform: uppercase;
+    cursor: pointer;
+    width: 100%;
+    transition: all 0.2s;
+  }
+  .reset-btn:hover { border-color: var(--danger); color: var(--danger); }
+
+  /* ═══════════════════════════════════════════════════════
+     SCREEN 4 — REWARD REVEAL
+  ════════════════════════════════════════════════════════ */
+  #screen-reward {
+    background: var(--bg);
+    gap: 24px;
+    padding: 32px;
+    text-align: center;
+  }
+
+  .reward-particles {
+    position: absolute; inset: 0;
+    pointer-events: none;
+    overflow: hidden;
+  }
+  .particle {
+    position: absolute;
+    width: 4px; height: 4px;
+    border-radius: 50%;
+    animation: particleFly 3s infinite linear;
+  }
+
+  @keyframes particleFly {
+    0%   { transform: translateY(100vh) rotate(0deg); opacity:1; }
+    100% { transform: translateY(-100px) rotate(720deg); opacity:0; }
+  }
+
+  .reward-system-label {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 11px;
+    color: var(--accent);
+    letter-spacing: 10px;
+    text-transform: uppercase;
+    animation: fadeUp 0.6s ease both;
+  }
+
+  .reward-title {
+    font-family: 'Dancing Script', cursive;
+    font-size: clamp(36px, 12vw, 72px);
+    color: var(--accent2);
+    text-shadow: 0 0 30px rgba(124,77,255,0.8), 0 0 60px rgba(124,77,255,0.4);
+    line-height: 1.1;
+    animation: fadeUp 0.6s 0.2s ease both;
+  }
+
+  .reward-divider {
+    width: 80px; height: 1px;
+    background: linear-gradient(90deg, transparent, var(--accent2), transparent);
+    margin: 0 auto;
+    animation: fadeUp 0.4s 0.4s ease both;
+  }
+
+  .reward-text-box {
+    background: var(--panel);
+    border: 1px solid var(--accent2);
+    border-radius: 16px;
+    padding: 24px 32px;
+    box-shadow: 0 0 40px rgba(124,77,255,0.2);
+    animation: fadeUp 0.6s 0.6s ease both;
+    max-width: 420px;
+    width: 100%;
+  }
+  .reward-text-box .reward-label {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 10px;
+    color: var(--dim);
+    letter-spacing: 5px;
+    margin-bottom: 12px;
+  }
+  .reward-text-box .reward-value {
+    font-size: clamp(20px, 5vw, 28px);
+    font-weight: 700;
+    color: #fff;
+    line-height: 1.3;
+  }
+
+  .reward-congrats {
+    font-size: 14px;
+    color: var(--dim);
+    letter-spacing: 2px;
+    animation: fadeUp 0.4s 0.9s ease both;
+  }
+
+  .new-day-btn {
+    background: linear-gradient(135deg, var(--accent2), var(--accent));
+    border: none;
+    border-radius: 8px;
+    padding: 14px 40px;
+    color: #fff;
+    font-family: 'Rajdhani', sans-serif;
+    font-size: 16px;
+    font-weight: 700;
+    letter-spacing: 4px;
+    text-transform: uppercase;
+    cursor: pointer;
+    animation: fadeUp 0.4s 1.1s ease both;
+    box-shadow: 0 4px 30px rgba(124,77,255,0.4);
+    transition: transform 0.15s;
+  }
+  .new-day-btn:hover { transform: translateY(-2px); }
+
+  /* ── UTILITIES ──────────────────────────────────────────── */
+  .grid-bg {
+    position: fixed; inset: 0; pointer-events: none;
+    background-image:
+      linear-gradient(rgba(0,229,255,0.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(0,229,255,0.03) 1px, transparent 1px);
+    background-size: 40px 40px;
+    z-index: 0;
+  }
+  #screen-boot, #screen-setup, #screen-missions, #screen-reward {
+    z-index: 1;
+  }
+</style>
+</head>
+<body>
+
+<!-- Grid background -->
+<div class="grid-bg"></div>
+
+<!-- ── SCREEN 1: BOOT ─────────────────────────────────── -->
+<div class="screen active" id="screen-boot">
+  <div class="boot-system-text">System</div>
+  <div class="boot-subtitle">Initializing daily mission protocol</div>
+  <div class="boot-bar-wrap">
+    <div class="boot-bar"></div>
+  </div>
+</div>
+
+<!-- ── SCREEN 2: SETUP ────────────────────────────────── -->
+<div class="screen" id="screen-setup">
+  <div class="setup-header">
+    <div class="label">▸ Mission Control</div>
+    <h1>Host's Today's Missions</h1>
+    <div class="date-tag" id="setup-date"></div>
+  </div>
+
+  <!-- Task inputs -->
+  <div class="setup-section">
+    <label>▸ Define Your Missions</label>
+    <div class="task-inputs" id="task-inputs">
+      <div class="task-row">
+        <span class="task-num">01</span>
+        <input type="text" placeholder="Enter mission objective..." maxlength="80">
+        <button class="remove-btn" onclick="removeTask(this)" title="Remove">✕</button>
+      </div>
+      <div class="task-row">
+        <span class="task-num">02</span>
+        <input type="text" placeholder="Enter mission objective..." maxlength="80">
+        <button class="remove-btn" onclick="removeTask(this)" title="Remove">✕</button>
+      </div>
+    </div>
+    <button class="add-task-btn" onclick="addTask()">＋ &nbsp;Add Another Mission</button>
+  </div>
+
+  <!-- Reward input -->
+  <div class="setup-section">
+    <label>▸ Reward For Completing The Tasks</label>
+    <div class="reward-input-wrap">
+      <span class="reward-icon">🏆</span>
+      <input type="text" id="reward-input" placeholder="What do you want as your reward?" maxlength="100">
+    </div>
+  </div>
+
+  <!-- Launch -->
+  <button class="launch-btn" onclick="launchMissions()">⚡ &nbsp;Issue Missions</button>
+</div>
+
+<!-- ── SCREEN 3: MISSIONS ──────────────────────────────── -->
+<div class="screen" id="screen-missions">
+  <div class="missions-header">
+    <div class="left">
+      <div class="label">▸ Active Protocol</div>
+      <h2>Daily Missions</h2>
+    </div>
+    <div class="right">
+      <div class="date-display" id="mission-date"></div>
+    </div>
+  </div>
+
+  <!-- Progress -->
+  <div class="progress-wrap">
+    <div class="progress-meta">
+      <span>Mission Progress</span>
+      <span class="count" id="progress-text">0 / 0</span>
+    </div>
+    <div class="progress-track">
+      <div class="progress-fill" id="progress-fill" style="width:0%"></div>
+    </div>
+  </div>
+
+  <!-- Task cards -->
+  <div class="task-list" id="task-list"></div>
+
+  <!-- Reward hint -->
+  <div class="reward-preview">
+    <span style="font-size:22px">🏆</span>
+    <div>
+      <div class="rp-label">Reward Awaits</div>
+      <div class="rp-value" id="reward-display">—</div>
+    </div>
+  </div>
+
+  <!-- Reset -->
+  <button class="reset-btn" onclick="confirmReset()">↺ &nbsp;New Day / Reset</button>
+</div>
+
+<!-- ── SCREEN 4: REWARD ────────────────────────────────── -->
+<div class="screen" id="screen-reward">
+  <div class="reward-particles" id="particles"></div>
+  <div class="reward-system-label">System Reward</div>
+  <div class="reward-title">Mission<br>Complete</div>
+  <div class="reward-divider"></div>
+  <div class="reward-text-box">
+    <div class="reward-label">▸ Your Reward</div>
+    <div class="reward-value" id="final-reward-text">—</div>
+  </div>
+  <div class="reward-congrats">All missions accomplished. You earned it.</div>
+  <button class="new-day-btn" onclick="startNewDay()">↺ &nbsp;New Day</button>
+</div>
+
+<script>
+  // ── STATE ──────────────────────────────────────────────
+  const STORAGE_KEY = 'system_missions_v2';
+
+  function getToday() {
+    return new Date().toISOString().split('T')[0]; // "2025-06-01"
+  }
+
+  function formatDate(d) {
+    return new Date(d).toLocaleDateString('en-US', {
+      weekday:'long', year:'numeric', month:'long', day:'numeric'
+    });
+  }
+
+  function loadState() {
+    try { return JSON.parse(localStorage.getItem(STORAGE_KEY)) || {}; }
+    catch { return {}; }
+  }
+
+  function saveState(s) {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(s));
+  }
+
+  // ── SCREEN TRANSITIONS ─────────────────────────────────
+  function showScreen(id) {
+    document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+    document.getElementById(id).classList.add('active');
+  }
+
+  // ── BOOT SEQUENCE ──────────────────────────────────────
+  window.addEventListener('DOMContentLoaded', () => {
+    const today = getToday();
+    const state = loadState();
+
+    // Boot screen always plays (2.8s)
+    showScreen('screen-boot');
+
+    setTimeout(() => {
+      if (state.date === today && state.tasks && state.tasks.length > 0) {
+        // Same day — go straight to missions
+        renderMissions(state);
+        showScreen('screen-missions');
+      } else {
+        // New day — wipe and show setup
+        showSetup();
+        showScreen('screen-setup');
+      }
+    }, 2800);
+  });
+
+  // ── SETUP ──────────────────────────────────────────────
+  function showSetup() {
+    document.getElementById('setup-date').textContent = formatDate(new Date());
+    // Reset task inputs to 2 blank rows
+    const container = document.getElementById('task-inputs');
+    container.innerHTML = '';
+    addTask(); addTask();
+    document.getElementById('reward-input').value = '';
+  }
+
+  let taskCount = 0;
+
+  function addTask() {
+    taskCount++;
+    const container = document.getElementById('task-inputs');
+    const num = String(container.children.length + 1).padStart(2,'0');
+    const row = document.createElement('div');
+    row.className = 'task-row';
+    row.innerHTML = `
+      <span class="task-num">${num}</span>
+      <input type="text" placeholder="Enter mission objective..." maxlength="80">
+      <button class="remove-btn" onclick="removeTask(this)" title="Remove">✕</button>
+    `;
+    container.appendChild(row);
+    row.querySelector('input').focus();
+    renumberTasks();
+  }
+
+  function removeTask(btn) {
+    const container = document.getElementById('task-inputs');
+    if (container.children.length <= 1) return; // keep at least 1
+    btn.closest('.task-row').remove();
+    renumberTasks();
+  }
+
+  function renumberTasks() {
+    document.querySelectorAll('#task-inputs .task-row').forEach((row, i) => {
+      row.querySelector('.task-num').textContent = String(i+1).padStart(2,'0');
+    });
+  }
+
+  function launchMissions() {
+    const inputs = document.querySelectorAll('#task-inputs .task-row input');
+    const tasks = [];
+    inputs.forEach(inp => {
+      const v = inp.value.trim();
+      if (v) tasks.push({ text: v, done: false });
+    });
+
+    if (tasks.length === 0) {
+      alert('Please add at least one mission!');
+      return;
+    }
+
+    const reward = document.getElementById('reward-input').value.trim();
+    if (!reward) {
+      alert('Please set a reward for completing your missions!');
+      return;
+    }
+
+    const state = {
+      date: getToday(),
+      tasks,
+      reward,
+      completed: false
+    };
+    saveState(state);
+    renderMissions(state);
+    showScreen('screen-missions');
+  }
+
+  // ── MISSION BOARD ──────────────────────────────────────
+  function renderMissions(state) {
+    document.getElementById('mission-date').textContent = formatDate(state.date);
+    document.getElementById('reward-display').textContent = state.reward;
+
+    const list = document.getElementById('task-list');
+    list.innerHTML = '';
+
+    state.tasks.forEach((task, i) => {
+      const card = document.createElement('div');
+      card.className = 'task-card' + (task.done ? ' done' : '');
+      card.innerHTML = `
+        <div class="task-checkbox">${task.done ? '✓' : ''}</div>
+        <div class="task-card-text">${escapeHtml(task.text)}</div>
+        <div class="task-card-num">${String(i+1).padStart(2,'0')}</div>
+      `;
+      card.addEventListener('click', () => toggleTask(i));
+      list.appendChild(card);
+    });
+
+    updateProgress(state);
+  }
+
+  function toggleTask(index) {
+    const state = loadState();
+    state.tasks[index].done = !state.tasks[index].done;
+
+    // Animate card
+    const cards = document.querySelectorAll('#task-list .task-card');
+    if (cards[index]) {
+      cards[index].classList.toggle('done', state.tasks[index].done);
+      const cb = cards[index].querySelector('.task-checkbox');
+      cb.textContent = state.tasks[index].done ? '✓' : '';
+      const txt = cards[index].querySelector('.task-card-text');
+      txt.style.textDecoration = state.tasks[index].done ? 'line-through' : '';
+    }
+
+    saveState(state);
+    updateProgress(state);
+
+    // Check if all done
+    if (state.tasks.every(t => t.done)) {
+      setTimeout(() => revealReward(state.reward), 800);
+    }
+  }
+
+  function updateProgress(state) {
+    const total = state.tasks.length;
+    const done  = state.tasks.filter(t => t.done).length;
+    const pct   = total ? (done / total * 100) : 0;
+    document.getElementById('progress-text').textContent = `${done} / ${total}`;
+    document.getElementById('progress-fill').style.width = pct + '%';
+  }
+
+  // ── REWARD REVEAL ──────────────────────────────────────
+  function revealReward(reward) {
+    document.getElementById('final-reward-text').textContent = reward;
+    spawnParticles();
+    showScreen('screen-reward');
+
+    // Mark complete
+    const state = loadState();
+    state.completed = true;
+    saveState(state);
+  }
+
+  function spawnParticles() {
+    const container = document.getElementById('particles');
+    container.innerHTML = '';
+    const colors = ['#00e5ff','#7c4dff','#00e676','#ffd740','#ff6d00'];
+    for (let i = 0; i < 30; i++) {
+      const p = document.createElement('div');
+      p.className = 'particle';
+      p.style.left = Math.random() * 100 + 'vw';
+      p.style.background = colors[Math.floor(Math.random() * colors.length)];
+      p.style.animationDelay = (Math.random() * 3) + 's';
+      p.style.animationDuration = (2 + Math.random() * 2) + 's';
+      p.style.width = p.style.height = (3 + Math.random() * 5) + 'px';
+      container.appendChild(p);
+    }
+  }
+
+  // ── RESET / NEW DAY ────────────────────────────────────
+  function confirmReset() {
+    if (confirm('Start a new day? This will clear today\'s missions.')) {
+      startNewDay();
+    }
+  }
+
+  function startNewDay() {
+    localStorage.removeItem(STORAGE_KEY);
+    showSetup();
+    showScreen('screen-setup');
+  }
+
+  // ── HELPERS ────────────────────────────────────────────
+  function escapeHtml(s) {
+    return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+  }
+</script>
+</body>
+</html>
